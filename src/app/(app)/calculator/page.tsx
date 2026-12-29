@@ -34,14 +34,32 @@ export default function CalculatorPage() {
   const [availableInventory, setAvailableInventory] = useState<string | null>(null);
   const [loadingInv, setLoadingInv] = useState(false);
 
-  // Quick save state
+  // Quick save state (works locally with no login, plus syncs to DB if logged in)
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [localHistory, setLocalHistory] = useState<
+    Array<{
+      id: string;
+      date: string;
+      usdt: string;
+      buyHtg: string;
+      sellHtg: string;
+      expensesHtg: string;
+      netProfitHtg: string;
+      marginPct: string;
+      verdict: "PROFIT" | "LOSS" | "BREAKEVEN";
+    }>
+  >([]);
 
   useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("p2p_calc_history");
+      if (raw) setLocalHistory(JSON.parse(raw));
+    } catch {}
+
     setLoadingInv(true);
     fetch("/api/orders", { cache: "no-store" })
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
         if (json?.inventory) {
           setAvgInventoryCost(json.inventory.averageCostHtg);
@@ -137,12 +155,28 @@ export default function CalculatorPage() {
   async function handleSaveSellOrder() {
     setSaving(true);
     setSavedMsg(null);
+    const entry = {
+      id: `CALC-${Date.now()}`,
+      date: new Date().toISOString(),
+      usdt: usdtAmount,
+      buyHtg: result.effectiveBuyPriceHtg.toFixed(2),
+      sellHtg: result.effectiveSellPriceHtg.toFixed(2),
+      expensesHtg: result.totalExpensesHtg.toFixed(2),
+      netProfitHtg: result.netProfitHtg.toFixed(2),
+      marginPct: result.marginPct.toFixed(2),
+      verdict: result.verdict,
+    };
+
     try {
+      const next = [entry, ...localHistory].slice(0, 50);
+      setLocalHistory(next);
+      window.localStorage.setItem("p2p_calc_history", JSON.stringify(next));
+
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          order_number: `CALC-${Date.now()}`,
+          order_number: entry.id,
           trade_type: "SELL",
           original_fiat: currency,
           asset_amount: usdtAmount,
@@ -155,11 +189,12 @@ export default function CalculatorPage() {
         }),
       });
       if (res.ok) {
-        setSavedMsg("Operación registrada como PENDIENTE en tu historial P2P.");
+        setSavedMsg("Cálculo guardado localmente y como orden PENDIENTE en tu cuenta.");
       } else {
-        const j = await res.json().catch(() => ({}));
-        setSavedMsg(j.error || "Inicia sesión para guardar operaciones.");
+        setSavedMsg("Cálculo guardado en tu historial local (sin necesidad de login).");
       }
+    } catch {
+      setSavedMsg("Cálculo guardado en tu historial local.");
     } finally {
       setSaving(false);
     }
@@ -486,6 +521,69 @@ export default function CalculatorPage() {
           </div>
         </div>
       </div>
+
+      {/* Saved Local History */}
+      {localHistory.length > 0 && (
+        <div className="fintech-card overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+              Cálculos guardados ({localHistory.length})
+            </h3>
+            <button
+              onClick={() => {
+                setLocalHistory([]);
+                window.localStorage.removeItem("p2p_calc_history");
+              }}
+              className="text-[11px] text-slate-500 hover:text-red-400"
+            >
+              Limpiar
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-900/70 text-slate-400">
+                <tr>
+                  <th className="px-4 py-2 text-left">Fecha</th>
+                  <th className="px-4 py-2 text-right">USDT</th>
+                  <th className="px-4 py-2 text-right">Compra</th>
+                  <th className="px-4 py-2 text-right">Venta</th>
+                  <th className="px-4 py-2 text-right">Gastos</th>
+                  <th className="px-4 py-2 text-right">Resultado</th>
+                  <th className="px-4 py-2 text-right">Margen</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {localHistory.map((h) => (
+                  <tr key={h.id}>
+                    <td className="px-4 py-2 text-slate-400 whitespace-nowrap">
+                      {new Date(h.date).toLocaleString("es-DO")}
+                    </td>
+                    <td className="px-4 py-2 text-right tabular-nums text-white">{h.usdt}</td>
+                    <td className="px-4 py-2 text-right tabular-nums text-slate-300">{formatHTG(h.buyHtg)}</td>
+                    <td className="px-4 py-2 text-right tabular-nums text-slate-300">{formatHTG(h.sellHtg)}</td>
+                    <td className="px-4 py-2 text-right tabular-nums text-red-400">{formatHTG(h.expensesHtg)}</td>
+                    <td
+                      className={`px-4 py-2 text-right tabular-nums font-bold ${
+                        h.verdict === "PROFIT"
+                          ? "text-emerald-400"
+                          : h.verdict === "LOSS"
+                            ? "text-red-400"
+                            : "text-amber-400"
+                      }`}
+                    >
+                      {h.verdict === "PROFIT" ? "+" : ""}
+                      {formatHTG(h.netProfitHtg)}
+                    </td>
+                    <td className="px-4 py-2 text-right tabular-nums text-slate-300">
+                      {formatPercent(h.marginPct)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
