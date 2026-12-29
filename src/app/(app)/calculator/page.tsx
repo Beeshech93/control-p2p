@@ -24,6 +24,8 @@ export default function CalculatorPage() {
   const [sellPrice, setSellPrice] = useState("136");
   const [currency, setCurrency] = useState("HTG");
   const [rateToHtg, setRateToHtg] = useState("1");
+  const [autoSell, setAutoSell] = useState(true);
+  const [targetMarginPct, setTargetMarginPct] = useState("3");
   const [buyFeePct, setBuyFeePct] = useState("0");
   const [sellFeePct, setSellFeePct] = useState("0");
   const [bankFeeHtg, setBankFeeHtg] = useState("0");
@@ -69,6 +71,73 @@ export default function CalculatorPage() {
       .catch(() => {})
       .finally(() => setLoadingInv(false));
   }, []);
+
+  // Auto-calculate intelligent sell price whenever autoSell is enabled
+  useEffect(() => {
+    if (!autoSell) return;
+    try {
+      const qty = new Decimal(usdtAmount || 0);
+      const fx = currency === "HTG" ? new Decimal(1) : new Decimal(rateToHtg || 1);
+      if (qty.lte(0) || fx.lte(0)) return;
+
+      const effectiveBuyPriceHtg =
+        mode === "inventory" && avgInventoryCost && Number(avgInventoryCost) > 0
+          ? new Decimal(avgInventoryCost)
+          : new Decimal(buyPrice || 0).mul(fx);
+
+      const bFeePct = new Decimal(buyFeePct || 0).div(100);
+      const sFeePct = new Decimal(sellFeePct || 0).div(100);
+      const fixedFeesHtg = new Decimal(bankFeeHtg || 0).plus(new Decimal(otherExpenseHtg || 0));
+      const desiredPct = new Decimal(targetMarginPct || 0).div(100);
+
+      const grossBuyCostHtg = qty.mul(effectiveBuyPriceHtg);
+      const buyFeeHtg = grossBuyCostHtg.mul(bFeePct);
+      const totalInvestmentHtg = grossBuyCostHtg.plus(buyFeeHtg);
+      const desiredProfit = totalInvestmentHtg.mul(desiredPct);
+      const denom = qty.mul(new Decimal(1).minus(sFeePct));
+      if (denom.lte(0)) return;
+
+      const recommendedPriceHtg = totalInvestmentHtg
+        .plus(fixedFeesHtg)
+        .plus(desiredProfit)
+        .div(denom);
+      const recommendedInCurrency = recommendedPriceHtg.div(fx);
+
+      setSellPrice(recommendedInCurrency.toFixed(2));
+    } catch {
+      // ignore invalid partial inputs while user is typing
+    }
+  }, [
+    autoSell,
+    mode,
+    usdtAmount,
+    buyPrice,
+    currency,
+    rateToHtg,
+    targetMarginPct,
+    buyFeePct,
+    sellFeePct,
+    bankFeeHtg,
+    otherExpenseHtg,
+    avgInventoryCost,
+  ]);
+
+  function handleCurrencyChange(next: string) {
+    setCurrency(next);
+    if (next === "HTG") {
+      setRateToHtg("1");
+      if (Number(buyPrice) < 50) setBuyPrice("132");
+    } else if (next === "MXN") {
+      setRateToHtg("6.30");
+      if (Number(buyPrice) > 50) setBuyPrice("20.50");
+    } else if (next === "USD") {
+      setRateToHtg("132.00");
+      if (Number(buyPrice) > 50) setBuyPrice("1.00");
+    } else if (next === "DOP") {
+      setRateToHtg("2.20");
+      if (Number(buyPrice) > 100) setBuyPrice("60.00");
+    }
+  }
 
   const result = useMemo(() => {
     const qty = new Decimal(usdtAmount || 0);
@@ -283,7 +352,7 @@ export default function CalculatorPage() {
               <select
                 className="fintech-input w-full"
                 value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
+                onChange={(e) => handleCurrencyChange(e.target.value)}
               >
                 <option value="HTG">HTG (Gourde)</option>
                 <option value="MXN">MXN (Peso MX) / HTG</option>
@@ -309,6 +378,58 @@ export default function CalculatorPage() {
               />
             </div>
           )}
+
+          {/* Smart Auto-Sell Control */}
+          <div className="p-3.5 rounded-xl bg-emerald-500/8 border border-emerald-500/25 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-emerald-400">
+                ⚡ Venta Automática Inteligente
+              </span>
+              <button
+                type="button"
+                onClick={() => setAutoSell((v) => !v)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
+                  autoSell
+                    ? "bg-emerald-500 text-slate-950 border-emerald-400"
+                    : "bg-slate-800 text-slate-300 border-slate-700"
+                }`}
+              >
+                {autoSell ? "AUTO: ON" : "MANUAL"}
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-slate-400 mr-1">Margen deseado:</span>
+              {["1", "2", "3", "5", "8"].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() => {
+                    setTargetMarginPct(pct);
+                    setAutoSell(true);
+                  }}
+                  className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${
+                    autoSell && targetMarginPct === pct
+                      ? "bg-emerald-500/25 border-emerald-400 text-emerald-300"
+                      : "bg-slate-900 border-slate-700 text-slate-400 hover:text-white"
+                  }`}
+                >
+                  +{pct}%
+                </button>
+              ))}
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                className="fintech-input w-16 py-0.5 px-2 text-xs text-center"
+                value={targetMarginPct}
+                onChange={(e) => {
+                  setTargetMarginPct(e.target.value);
+                  setAutoSell(true);
+                }}
+              />
+              <span className="text-[11px] text-slate-400">%</span>
+            </div>
+          </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -344,16 +465,24 @@ export default function CalculatorPage() {
 
             <div>
               <label className="block text-xs text-slate-400 mb-1">
-                Precio Venta ({currency}/USDT)
+                Precio Venta ({currency}/USDT) {autoSell && <span className="text-emerald-400">· Auto</span>}
               </label>
               <input
                 type="number"
                 step="0.01"
                 min="0"
-                className="fintech-input w-full text-base font-semibold"
+                className={`fintech-input w-full text-base font-semibold ${autoSell ? "border-emerald-500/50 text-emerald-300" : ""}`}
                 value={sellPrice}
-                onChange={(e) => setSellPrice(e.target.value)}
+                onChange={(e) => {
+                  setAutoSell(false);
+                  setSellPrice(e.target.value);
+                }}
               />
+              {currency !== "HTG" && Number(rateToHtg) > 0 && (
+                <p className="text-[11px] text-slate-400 mt-1 tabular-nums">
+                  Equivale a: <strong className="text-white">{formatHTG(result.effectiveSellPriceHtg.toFixed(2))}</strong> / USDT
+                </p>
+              )}
             </div>
           </div>
 
