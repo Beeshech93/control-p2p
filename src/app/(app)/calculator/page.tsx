@@ -286,8 +286,9 @@ export default function CalculatorPage() {
                 onChange={(e) => setCurrency(e.target.value)}
               >
                 <option value="HTG">HTG (Gourde)</option>
-                <option value="USD">USD (Dólar)</option>
-                <option value="DOP">DOP (Peso RD)</option>
+                <option value="MXN">MXN (Peso MX) / HTG</option>
+                <option value="USD">USD (Dólar) / HTG</option>
+                <option value="DOP">DOP (Peso RD) / HTG</option>
               </select>
             </div>
           </div>
@@ -299,8 +300,9 @@ export default function CalculatorPage() {
               </label>
               <input
                 type="number"
-                step="0.01"
-                min="0.01"
+                step="0.0001"
+                min="0.0001"
+                placeholder={currency === "MXN" ? "Ej: 6.50" : "Ej: 132.00"}
                 className="fintech-input w-full"
                 value={rateToHtg}
                 onChange={(e) => setRateToHtg(e.target.value)}
@@ -478,14 +480,21 @@ export default function CalculatorPage() {
                 -{formatHTG(result.totalExpensesHtg.toFixed(2))}
               </span>
             </div>
-            <div className="pt-3 border-t border-slate-800 flex justify-between items-center">
+            <div className="pt-3 border-t border-slate-800 flex justify-between items-center gap-2">
               <span className="text-slate-300 flex items-center gap-1.5 text-xs">
                 <AlertCircle className="h-3.5 w-3.5 text-amber-400" />
                 Precio mínimo para NO perder (Equilibrio)
               </span>
-              <span className="font-bold text-amber-400 tabular-nums">
-                {formatHTG(result.breakEvenHtg.toFixed(2))} / USDT
-              </span>
+              <div className="text-right">
+                <span className="font-bold text-amber-400 tabular-nums block">
+                  {formatHTG(result.breakEvenHtg.toFixed(2))} / USDT
+                </span>
+                {currency !== "HTG" && Number(rateToHtg) > 0 && (
+                  <span className="text-[11px] text-slate-400 tabular-nums">
+                    ({result.breakEvenHtg.div(rateToHtg).toFixed(2)} {currency} / USDT)
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
