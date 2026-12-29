@@ -10,6 +10,7 @@ import {
   BarChart3,
   BookOpen,
   Building2,
+  Calculator,
   FileSpreadsheet,
   History,
   LayoutDashboard,
@@ -28,6 +29,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Panel Principal", icon: LayoutDashboard },
+  { href: "/calculator", label: "Calculadora P2P", icon: Calculator },
   { href: "/binance", label: "Conexión Binance", icon: Link2 },
   { href: "/transactions", label: "Historial P2P", icon: History },
   { href: "/buys", label: "Operaciones COMPRA", icon: ArrowDownLeft },

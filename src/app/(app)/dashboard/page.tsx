@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
+  Calculator,
   CheckCircle2,
   Clock,
   DollarSign,
@@ -79,8 +80,15 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {connection && <StatusBadge status={connection.status} />}
+          <Link
+            href="/calculator"
+            className="fintech-btn-secondary inline-flex items-center gap-2"
+          >
+            <Calculator className="h-4 w-4 text-emerald-400" />
+            Calculadora P2P
+          </Link>
           <button
             onClick={handleQuickSync}
             disabled={syncing || !connection}
