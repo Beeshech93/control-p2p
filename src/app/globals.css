@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+:root {
+  --bg-primary: #060b16;
+  --bg-surface: #0c1425;
+  --bg-elevated: #111b30;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --accent-emerald: #10b981;
+  --accent-danger: #ef4444;
+  --accent-amber: #f59e0b;
+  --accent-blue: #38bdf8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle fintech scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #060b16;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+.fintech-card {
+  background: linear-gradient(180deg, rgba(17, 27, 48, 0.85) 0%, rgba(12, 20, 37, 0.92) 100%);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+}
+
+.fintech-input {
+  background-color: #080f1d;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #f8fafc;
+  border-radius: 10px;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.875rem;
+  transition: border-color 0.15s ease;
+}
+
+.fintech-input:focus {
+  outline: none;
+  border-color: #10b981;
+}
+
+.fintech-btn-primary {
+  background-color: #10b981;
+  color: #04130d;
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 0.55rem 1rem;
+  font-size: 0.875rem;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.fintech-btn-primary:hover:not(:disabled) {
+  background-color: #34d399;
+}
+
+.fintech-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fintech-btn-secondary {
+  background-color: rgba(30, 41, 59, 0.8);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+  font-weight: 500;
+  border-radius: 10px;
+  padding: 0.55rem 1rem;
+  font-size: 0.875rem;
+  transition: background-color 0.15s ease;
+}
+
+.fintech-btn-secondary:hover:not(:disabled) {
+  background-color: rgba(51, 65, 85, 0.85);
+}
